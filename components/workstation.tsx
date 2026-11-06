@@ -1,29 +1,127 @@
 "use client"
-import { useEffect, useMemo, useState } from "react"
-import { Activity, AlertTriangle, ArrowUpRight, Bot, CheckCircle2, ChevronRight, CircleDot, Copy, FileText, Fingerprint, Globe2, LayoutDashboard, LockKeyhole, Menu, Network, Play, Radio, ScanSearch, Search, Server, Settings2, Shield, Smartphone, TerminalSquare, Wifi, X } from "lucide-react"
-import { Toaster, toast } from "sonner"
-import { useForm } from "react-hook-form"
 
-type View = "Command Center" | "Email Intelligence" | "Network Analysis" | "Web & API Security" | "Password Auditing" | "Wireless Security" | "Android Security" | "Digital Forensics" | "Settings" | "Security Modules" | "Findings & Evidence" | "Reports" | "AI Analyst"
-type Result = { title?: string; items?: string[]; riskLevel?: string; summaryBullets?: string[]; recommendedActions?: string[]; breachSummary?: { note: string }; [key: string]: any }
+import { useState } from "react"
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Bot,
+  CheckCircle2,
+  ChevronRight,
+  CircleDot,
+  FileText,
+  Fingerprint,
+  Globe2,
+  LayoutDashboard,
+  LockKeyhole,
+  Menu,
+  Network,
+  Play,
+  Radio,
+  Search,
+  ScanSearch,
+  ScrollText,
+  Server,
+  Settings2,
+  Shield,
+  Smartphone,
+  TerminalSquare,
+  Wifi,
+  X,
+} from "lucide-react"
+
 const logoUrl = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/IMG_7557-mfcafqXEYoqcW9xPLDI9yJ6QVCa4Vu.jpeg"
-const modules: { name: View; detail: string; icon: typeof Network }[] = [{ name: "Network Analysis", detail: "Inventory, paths, exposure", icon: Network }, { name: "Web & API Security", detail: "Endpoint and control checks", icon: Globe2 }, { name: "Password Auditing", detail: "Client-side strength review", icon: LockKeyhole }, { name: "Wireless Security", detail: "Authorized radio assessment", icon: Wifi }, { name: "Android Security", detail: "APK and runtime review", icon: Smartphone }, { name: "Digital Forensics", detail: "Evidence triage and timeline", icon: Fingerprint }]
-const nav: { label: View; icon: typeof LayoutDashboard }[] = [{ label: "Command Center", icon: LayoutDashboard }, { label: "Email Intelligence", icon: Search }, { label: "Security Modules", icon: ScanSearch }, { label: "Findings & Evidence", icon: Shield }, { label: "Reports", icon: FileText }, { label: "AI Analyst", icon: Bot }]
+
+const modules = [
+  { name: "Network Analysis", detail: "Inventory, paths, exposure", icon: Network, tone: "cyan" },
+  { name: "Web & API Security", detail: "Endpoint and control checks", icon: Globe2, tone: "blue" },
+  { name: "Password Auditing", detail: "Hash and policy review", icon: LockKeyhole, tone: "violet" },
+  { name: "Wireless Security", detail: "Authorized radio assessment", icon: Wifi, tone: "amber" },
+  { name: "Android Security", detail: "APK and runtime review", icon: Smartphone, tone: "green" },
+  { name: "Digital Forensics", detail: "Evidence triage and timeline", icon: Fingerprint, tone: "rose" },
+]
+
+const navItems = [
+  { label: "Command Center", icon: LayoutDashboard },
+  { label: "Security Modules", icon: ScanSearch },
+  { label: "Findings & Evidence", icon: Shield },
+  { label: "Reports", icon: FileText },
+  { label: "AI Analyst", icon: Bot },
+]
 
 export function Workstation() {
- const [view, setView] = useState<View>("Command Center"); const [mobile, setMobile] = useState(false); const [searchOpen, setSearchOpen] = useState(false); const [result, setResult] = useState<Result | null>(null); const [busy, setBusy] = useState(false); const [history, setHistory] = useState<string[]>([])
- useEffect(() => { setHistory(JSON.parse(localStorage.getItem("fx1-email-history") || "[]")); const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); setSearchOpen(true) } }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key) }, [])
- const open = (next: View) => { setView(next); setResult(null); setMobile(false) }
- const runEmail = async (email: string, authorized: boolean) => { setBusy(true); try { const response = await fetch("/api/email-intel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, authorized }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error); setResult(data); const next = [email, ...history.filter((item) => item !== email)].slice(0, 5); setHistory(next); localStorage.setItem("fx1-email-history", JSON.stringify(next)); toast.success("Email intelligence report ready") } catch (error) { toast.error(error instanceof Error ? error.message : "Assessment failed") } finally { setBusy(false) } }
- const runTool = async (tool: string, target: string) => { setBusy(true); try { const response = await fetch("/api/security-tool", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tool, target }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error); setResult(data); toast.success("Assessment completed") } catch (error) { toast.error(error instanceof Error ? error.message : "Assessment failed") } finally { setBusy(false) } }
- return <main className="min-h-screen bg-[#050b1c] text-slate-100"><Toaster theme="dark" richColors /><div className="flex min-h-screen"><aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/10 bg-[#07132e] px-5 py-5 transition-transform lg:static lg:translate-x-0 ${mobile ? "translate-x-0" : "-translate-x-full"}`}><div className="flex items-center justify-between"><div className="flex items-center gap-3"><div className="size-11 overflow-hidden rounded-xl border border-[#0504AA]/70 bg-[#0504AA]"><img src={logoUrl} alt="FX1 White Hacker logo" className="h-full w-full object-cover" /></div><div><p className="text-sm font-semibold tracking-[.22em]">FX1</p><p className="text-[10px] uppercase tracking-[.18em] text-slate-400">White Hacker</p></div></div><button aria-label="Close navigation" onClick={() => setMobile(false)} className="lg:hidden"><X /></button></div><div className="mt-10 rounded-2xl border border-[#243b76] bg-[#0b1d43] p-4"><div className="flex items-center gap-2 text-[11px] uppercase tracking-[.16em] text-[#7da5ff]"><CircleDot className="size-3 fill-current" /> Core Engine Online</div><p className="mt-3 text-xs leading-5 text-slate-400">Independent FX1 Core Engine is ready for authorized workloads.</p><div className="mt-4 flex justify-between border-t border-white/10 pt-3 text-[11px] text-slate-500"><span>v0.1.0-alpha</span><span className="text-emerald-400">Healthy</span></div></div><nav className="mt-8 flex-1" aria-label="Primary navigation"><p className="mb-3 px-3 text-[10px] uppercase tracking-[.2em] text-slate-500">Workspace</p>{nav.map(({ label, icon: Icon }) => <button key={label} onClick={() => open(label === "Security Modules" ? "Command Center" : label)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${view === label ? "bg-[#0504AA] text-white" : "text-slate-400 hover:bg-white/5"}`}><Icon className="size-4" />{label}{view === label && <ChevronRight className="ml-auto size-4" />}</button>)}<p className="mb-3 mt-9 px-3 text-[10px] uppercase tracking-[.2em] text-slate-500">System</p><button onClick={() => open("Settings")} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-400 hover:bg-white/5"><Settings2 className="size-4" />Workspace Settings</button></nav><div className="border-t border-white/10 pt-4 text-xs text-slate-400">Authorized Operator <span className="float-right text-emerald-400">●</span></div></aside><div className="min-w-0 flex-1"><header className="flex h-20 items-center justify-between border-b border-white/10 bg-[#07132e]/85 px-5 lg:px-9"><div className="flex items-center gap-3"><button aria-label="Open navigation" onClick={() => setMobile(true)} className="lg:hidden"><Menu /></button><div><p className="text-xs uppercase tracking-[.18em] text-[#7da5ff]">Security Operations</p><h1 className="mt-1 text-xl font-semibold">{view}</h1></div></div><button onClick={() => setSearchOpen(true)} className="hidden items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-400 sm:flex"><Search className="size-3.5" /> Search workspace <kbd className="ml-3 border border-white/10 px-1.5">⌘K</kbd></button></header><div className="mx-auto max-w-[1600px] p-5 lg:p-9">{view === "Command Center" ? <Dashboard open={open} /> : view === "Email Intelligence" ? <EmailPanel run={runEmail} busy={busy} result={result} history={history} /> : view === "Password Auditing" ? <PasswordPanel /> : view === "Settings" ? <SettingsPanel /> : <ToolPanel view={view} run={runTool} busy={busy} result={result} />}</div></div></div>{searchOpen && <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-5 pt-24" onClick={() => setSearchOpen(false)}><div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0b1d43] p-3" onClick={(e) => e.stopPropagation()}><input autoFocus placeholder="Jump to a module..." className="w-full bg-transparent p-3 text-white outline-none" onChange={(e) => { const match = [...modules.map((m) => m.name), "Email Intelligence"].find((item) => item.toLowerCase().includes(e.target.value.toLowerCase())); if (match) open(match as View) }} />{["Email Intelligence", ...modules.map((m) => m.name)].map((item) => <button key={item} onClick={() => { open(item as View); setSearchOpen(false) }} className="block w-full rounded-lg p-3 text-left text-sm text-slate-300 hover:bg-white/10">{item}</button>)}</div></div>}</main>
+  const [activeNav, setActiveNav] = useState("Command Center")
+  const [isRunning, setIsRunning] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  function startScan() {
+    setIsRunning(true)
+    window.setTimeout(() => setIsRunning(false), 2200)
+  }
+
+  return (
+    <main className="min-h-screen bg-[#050b1c] text-slate-100">
+      <div className="flex min-h-screen">
+        <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/10 bg-[#07132e] px-5 py-5 transition-transform lg:static lg:translate-x-0 ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="relative size-11 overflow-hidden rounded-xl border border-[#0504AA]/70 bg-[#0504AA] shadow-[0_0_24px_rgba(5,4,170,0.55)]">
+                <img src={logoUrl} alt="FX1 White Hacker logo" className="h-full w-full object-cover object-top" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold tracking-[0.22em] text-white">FX1</p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400">White Hacker</p>
+              </div>
+            </div>
+            <button aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 lg:hidden"><X /></button>
+          </div>
+
+          <div className="mt-10 rounded-2xl border border-[#243b76] bg-[#0b1d43] p-4">
+            <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-[#7da5ff]"><CircleDot className="size-3 fill-current" /> Core Engine Online</div>
+            <p className="mt-3 text-xs leading-5 text-slate-400">Independent Python FX1 Core Engine is ready for authorized workloads.</p>
+            <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-slate-500"><span>v0.1.0-alpha</span><span className="text-emerald-400">Healthy</span></div>
+          </div>
+
+          <nav className="mt-8 flex-1" aria-label="Primary navigation">
+            <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Workspace</p>
+            <div className="flex flex-col gap-1">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const active = activeNav === item.label
+                return <button key={item.label} onClick={() => { setActiveNav(item.label); setMobileNavOpen(false) }} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${active ? "bg-[#0504AA] text-white shadow-[0_8px_24px_rgba(5,4,170,0.28)]" : "text-slate-400 hover:bg-white/5 hover:text-slate-200"}`}><Icon className="size-4" />{item.label}{active && <ChevronRight className="ml-auto size-4" />}</button>
+              })}
+            </div>
+            <p className="mb-3 mt-9 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">System</p>
+            <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-slate-400 transition hover:bg-white/5 hover:text-slate-200"><Settings2 className="size-4" />Workspace Settings</button>
+          </nav>
+
+          <div className="border-t border-white/10 pt-4"><div className="flex items-center gap-3"><div className="flex size-9 items-center justify-center rounded-full bg-white/10 text-xs font-semibold">FX</div><div className="min-w-0"><p className="truncate text-xs font-medium text-white">Authorized Operator</p><p className="truncate text-[11px] text-slate-500">Local workspace</p></div><button aria-label="Operator settings" className="ml-auto text-slate-500 hover:text-white"><ArrowUpRight className="size-4" /></button></div></div>
+        </aside>
+
+        <div className="min-w-0 flex-1">
+          <header className="flex h-20 items-center justify-between border-b border-white/10 bg-[#07132e]/85 px-5 backdrop-blur-xl lg:px-9">
+            <div className="flex items-center gap-3"><button aria-label="Open navigation" onClick={() => setMobileNavOpen(true)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 lg:hidden"><Menu /></button><div><p className="text-xs font-medium uppercase tracking-[0.18em] text-[#7da5ff]">Security Operations</p><h1 className="mt-1 text-xl font-semibold tracking-tight text-white">{activeNav}</h1></div></div>
+            <div className="flex items-center gap-3"><div className="hidden items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-400 sm:flex"><Search className="size-3.5" /> Search workspace <kbd className="ml-3 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-500">⌘K</kbd></div><button aria-label="Open notifications" className="relative rounded-xl border border-white/10 p-2.5 text-slate-400 hover:bg-white/10"><AlertTriangle className="size-4" /><span className="absolute right-2 top-2 size-1.5 rounded-full bg-amber-400" /></button></div>
+          </header>
+
+          <div className="mx-auto max-w-[1600px] p-5 lg:p-9">
+            <section className="relative overflow-hidden rounded-3xl border border-[#243b76] bg-[radial-gradient(circle_at_top_right,rgba(5,4,170,0.45),transparent_36%),linear-gradient(115deg,#0b1e49,#081432)] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.24)] lg:p-8">
+              <div className="pointer-events-none absolute -right-20 -top-28 size-80 rounded-full border border-[#3156b4]/30" /><div className="pointer-events-none absolute -right-5 -top-12 size-52 rounded-full border border-[#3156b4]/25" />
+              <div className="relative max-w-2xl"><div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#4e70ce]/40 bg-white/5 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#b5c8ff]"><Activity className="size-3.5" /> Mission control</div><h2 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">Defend the surface.<br /><span className="text-[#7da5ff]">Know the system.</span></h2><p className="mt-4 max-w-xl text-sm leading-6 text-slate-300">Run controlled security assessments from one observable command center. Every operation stays scoped, logged, and tied to an authorization boundary.</p><div className="mt-7 flex flex-wrap gap-3"><button onClick={startScan} disabled={isRunning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#0504AA] shadow-lg transition hover:bg-[#e7ebff] disabled:cursor-wait disabled:opacity-70"><Play className="size-4 fill-current" />{isRunning ? "Preparing assessment…" : "Start assessment"}</button><button className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-medium text-white transition hover:bg-white/10"><TerminalSquare className="size-4" /> Open console</button></div></div>
+            </section>
+
+            <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[{ label: "Assets monitored", value: "24", change: "+3 this week", icon: Server }, { label: "Open findings", value: "07", change: "2 high priority", icon: Shield }, { label: "Jobs this month", value: "138", change: "+18.4% vs last", icon: Radio }, { label: "Coverage score", value: "92%", change: "Above target", icon: CheckCircle2 }].map((stat) => { const Icon = stat.icon; return <article key={stat.label} className="rounded-2xl border border-white/10 bg-[#0a1630] p-5"><div className="flex items-center justify-between"><p className="text-xs text-slate-400">{stat.label}</p><Icon className="size-4 text-[#6e91f5]" /></div><p className="mt-4 text-3xl font-semibold tracking-tight text-white">{stat.value}</p><p className="mt-2 text-xs text-emerald-400">{stat.change}</p></article> })}
+            </section>
+
+            <section className="mt-8 grid gap-6 xl:grid-cols-[1.45fr_0.85fr]">
+              <div className="rounded-2xl border border-white/10 bg-[#0a1630] p-5 lg:p-6"><div className="flex items-start justify-between"><div><p className="text-xs font-medium uppercase tracking-[0.16em] text-[#7da5ff]">Capability matrix</p><h3 className="mt-2 text-lg font-semibold text-white">Security modules</h3></div><button className="text-xs font-medium text-[#8da9ff] hover:text-white">View all <ArrowUpRight className="ml-1 inline size-3.5" /></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2">{modules.map((module) => { const Icon = module.icon; return <button key={module.name} className="group flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.025] p-4 text-left transition hover:border-[#3658b0] hover:bg-[#0f2552]"><div className={`flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#12285a] text-[#78a0ff]`}><Icon className="size-5" /></div><div className="min-w-0"><p className="truncate text-sm font-medium text-slate-100">{module.name}</p><p className="mt-1 truncate text-xs text-slate-500">{module.detail}</p></div><ChevronRight className="ml-auto size-4 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-[#91adff]" /></button> })}</div></div>
+
+              <div className="rounded-2xl border border-white/10 bg-[#0a1630] p-5 lg:p-6"><div className="flex items-start justify-between"><div><p className="text-xs font-medium uppercase tracking-[0.16em] text-[#7da5ff]">Recent activity</p><h3 className="mt-2 text-lg font-semibold text-white">Operations log</h3></div><ScrollText className="size-4 text-slate-500" /></div><div className="mt-5 flex flex-col gap-4">{[{ title: "API surface inventory", meta: "Completed · 8 min ago", tone: "text-emerald-400" }, { title: "Evidence bundle exported", meta: "Report #FX-1042 · 42 min ago", tone: "text-[#7da5ff]" }, { title: "New high finding triaged", meta: "auth-gateway · 1 hr ago", tone: "text-amber-400" }, { title: "Android APK queued", meta: "mobile-client-v3 · 2 hrs ago", tone: "text-slate-400" }].map((item) => <div key={item.title} className="flex items-start gap-3"><div className={`mt-1 size-2 rounded-full bg-current ${item.tone}`} /><div><p className="text-sm text-slate-200">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.meta}</p></div></div>)}</div><button className="mt-6 w-full rounded-xl border border-white/10 py-2.5 text-xs font-medium text-slate-400 transition hover:bg-white/5 hover:text-white">Open audit trail</button></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  )
 }
-
-function Dashboard({ open }: { open: (v: View) => void }) { return <><section className="relative overflow-hidden rounded-3xl border border-[#243b76] bg-[radial-gradient(circle_at_top_right,rgba(5,4,170,.45),transparent_36%),linear-gradient(115deg,#0b1e49,#081432)] p-6 lg:p-8"><div className="relative max-w-2xl"><div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#4e70ce]/40 bg-white/5 px-3 py-1.5 text-[11px] uppercase tracking-[.16em] text-[#b5c8ff]"><Activity className="size-3.5" /> Mission control</div><h2 className="text-3xl font-semibold sm:text-4xl">Defend the surface.<br /><span className="text-[#7da5ff]">Know the system.</span></h2><p className="mt-4 max-w-xl text-sm leading-6 text-slate-300">Run controlled security assessments from one observable command center. Every operation stays scoped, logged, and tied to an authorization boundary.</p><button onClick={() => open("Email Intelligence")} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#0504AA]"><Play className="size-4 fill-current" /> Start assessment</button></div></section><section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[{ label: "Assets monitored", value: "24", change: "+3 this week", Icon: Server }, { label: "Open findings", value: "07", change: "2 high priority", Icon: Shield }, { label: "Jobs this month", value: "138", change: "+18.4% vs last", Icon: Radio }, { label: "Coverage score", value: "92%", change: "Above target", Icon: CheckCircle2 }].map(({ label, value, change, Icon }) => <article key={label} className="rounded-2xl border border-white/10 bg-[#0a1630] p-5"><div className="flex justify-between text-xs text-slate-400"><span>{label}</span><Icon className="size-4 text-[#6e91f5]" /></div><p className="mt-4 text-3xl font-semibold">{value}</p><p className="mt-2 text-xs text-emerald-400">{change}</p></article>)}</section><section className="mt-8 rounded-2xl border border-white/10 bg-[#0a1630] p-5 lg:p-6"><p className="text-xs uppercase tracking-[.16em] text-[#7da5ff]">Capability matrix</p><h3 className="mt-2 text-lg font-semibold">Security modules</h3><div className="mt-5 grid gap-3 sm:grid-cols-2">{modules.map(({ name, detail, icon: Icon }) => <button key={name} onClick={() => open(name)} className="group flex items-center gap-4 rounded-xl border border-white/10 bg-white/[.025] p-4 text-left hover:border-[#3658b0] hover:bg-[#0f2552]"><div className="flex size-10 items-center justify-center rounded-xl bg-[#12285a] text-[#78a0ff]"><Icon className="size-5" /></div><div><p className="text-sm font-medium">{name}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></div><ChevronRight className="ml-auto size-4 text-slate-600" /></button>)}</div></section></> }
-
-function EmailPanel({ run, busy, result, history }: { run: (email: string, authorized: boolean) => void; busy: boolean; result: Result | null; history: string[] }) { const { register, handleSubmit, formState: { errors } } = useForm<{ email: string; authorized: boolean }>(); return <PanelShell eyebrow="Primary feature" title="Email Intelligence" description="Perform a scoped, redacted email triage without exposing credential material."><form onSubmit={handleSubmit((data) => run(data.email, data.authorized))} className="grid gap-4 rounded-2xl border border-white/10 bg-[#0a1630] p-5"><label className="text-xs text-slate-400">Target email<input {...register("email", { required: "Email is required", pattern: { value: /^\S+@\S+\.\S+$/, message: "Use a valid email" } })} placeholder="analyst@example.com" className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white outline-none focus:border-[#7da5ff]" /></label>{errors.email && <p className="text-xs text-rose-400">{errors.email.message}</p>}<label className="flex items-start gap-3 text-sm text-slate-300"><input type="checkbox" {...register("authorized", { required: true })} className="mt-1 accent-[#7da5ff]" />I have authorization to assess this target.</label>{errors.authorized && <p className="text-xs text-rose-400">Authorization is required.</p>}<button disabled={busy} className="w-fit rounded-xl bg-[#0504AA] px-4 py-3 text-sm font-semibold hover:bg-[#1615cf] disabled:opacity-50">{busy ? "Analyzing…" : "Run redacted lookup"}</button></form>{history.length > 0 && <div className="mt-5 text-xs text-slate-500">Recent lookups: {history.map((item) => <span key={item} className="ml-2 rounded bg-white/5 px-2 py-1">{item}</span>)}</div>}{result && <ResultCard result={result} />}</PanelShell> }
-function ToolPanel({ view, run, busy, result }: { view: View; run: (tool: string, target: string) => void; busy: boolean; result: Result | null }) { const [target, setTarget] = useState(""); const tool = view === "Network Analysis" ? "network" : view === "Web & API Security" ? "web" : view === "Wireless Security" ? "wireless" : view === "Android Security" ? "android" : "forensics"; return <PanelShell eyebrow="Authorized tool" title={view} description="This controlled assessment produces triage signals only. Confirm scope before testing any system."><div className="rounded-2xl border border-white/10 bg-[#0a1630] p-5"><label className="text-xs text-slate-400">Assessment target<input value={target} onChange={(e) => setTarget(e.target.value)} placeholder={tool === "network" ? "host or CIDR" : "URL, APK path, or evidence ID"} className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white outline-none" /></label><button disabled={busy || target.length < 2} onClick={() => run(tool, target)} className="mt-4 rounded-xl bg-[#0504AA] px-4 py-3 text-sm font-semibold disabled:opacity-50">{busy ? "Running…" : "Run assessment"}</button></div>{result && <ResultCard result={result} />}</PanelShell> }
-function PasswordPanel() { const [password, setPassword] = useState(""); const score = useMemo(() => Math.min(4, Number(password.length > 11) + Number(/[A-Z]/.test(password)) + Number(/[0-9]/.test(password)) + Number(/[^A-Za-z0-9]/.test(password))), [password]); return <PanelShell eyebrow="Client-side only" title="Password Auditing" description="Nothing is uploaded. Analyze policy strength locally without cracking or storing passwords."><div className="rounded-2xl border border-white/10 bg-[#0a1630] p-5"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter a test password" className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-white outline-none" /><div className="mt-4 h-2 rounded-full bg-white/10"><div className={`h-full rounded-full ${score < 2 ? "bg-rose-400" : score < 4 ? "bg-amber-400" : "bg-emerald-400"}`} style={{ width: `${score * 25}%` }} /></div><p className="mt-3 text-sm text-slate-300">Strength: {score < 2 ? "Weak" : score < 4 ? "Moderate" : "Strong"}</p></div></PanelShell> }
-function SettingsPanel() { return <PanelShell eyebrow="Workspace" title="Settings" description="Provider credentials are read server-side. Never paste secrets into assessment forms."><div className="rounded-2xl border border-white/10 bg-[#0a1630] p-5 text-sm text-slate-300"><p>Email OSINT provider: <span className="text-amber-300">Local fallback active</span></p><p className="mt-3 text-xs text-slate-500">Set EMAIL_OSINT_API_KEY in the project environment to enable a compatible provider adapter.</p></div></PanelShell> }
-function PanelShell({ eyebrow, title, description, children }: { eyebrow: string; title: string; description: string; children: React.ReactNode }) { return <><div className="mb-6"><p className="text-xs uppercase tracking-[.16em] text-[#7da5ff]">{eyebrow}</p><h2 className="mt-2 text-3xl font-semibold">{title}</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">{description}</p></div>{children}<div className="mt-8 border-t border-white/10 pt-4 text-xs text-slate-500"><AlertTriangle className="mr-2 inline size-3.5 text-amber-400" />Authorized testing only. Keep every operation within written scope.</div></> }
-function ResultCard({ result }: { result: Result }) { const copy = () => { navigator.clipboard.writeText(JSON.stringify(result, null, 2)); toast.success("Report copied") }; return <section className="mt-5 rounded-2xl border border-[#243b76] bg-[#0b1d43] p-5"><div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-[.16em] text-[#7da5ff]">Assessment report</p><h3 className="mt-2 text-lg font-semibold">{result.title || `Risk: ${result.riskLevel}`}</h3></div><button onClick={copy} className="rounded-lg border border-white/10 p-2 text-slate-400" aria-label="Copy report"><Copy className="size-4" /></button></div>{result.riskLevel && <span className={`mt-4 inline-block rounded-full px-3 py-1 text-xs font-semibold uppercase ${result.riskLevel === "high" ? "bg-rose-500/20 text-rose-300" : result.riskLevel === "medium" ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300"}`}>{String(result.riskLevel)} risk</span>}<ul className="mt-5 space-y-3 text-sm text-slate-300">{(result.items || result.summaryBullets || result.recommendedActions || []).map((item) => <li key={String(item)} className="flex gap-2"><span className="text-[#7da5ff]">›</span>{String(item)}</li>)}</ul>{result.breachSummary && <p className="mt-5 border-t border-white/10 pt-4 text-sm text-slate-300">Breach exposure: {String((result.breachSummary as { note: string }).note)}</p>}</section> }

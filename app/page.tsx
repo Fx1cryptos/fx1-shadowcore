@@ -1,5 +1,5 @@
 import { Workstation } from "@/components/workstation"
 
-export default function Page() {
+export default function Home() {
   return <Workstation />
 }
