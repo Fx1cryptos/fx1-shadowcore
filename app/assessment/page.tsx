@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { authorized, operatorKey } from "../../lib/intelligence/session"
 import { assessmentTools } from "../../lib/assessment/report"
 import { sherlockReadiness } from "../../lib/assessment/sherlock"
+import { offlineWorker } from "../../lib/worker/evidence-contract"
 import { AssessmentReview } from "./review"
 
 export const dynamic = "force-dynamic"
@@ -25,6 +26,7 @@ export default async function AssessmentPage() {
         <section className="rounded-2xl border border-white/10 bg-[#0a1630] p-5" aria-label="Tool and worker readiness">
           <h2 className="font-semibold">Tool and worker readiness</h2>
           <p className="mt-2 text-sm text-amber-300">Worker: not configured · No tool installation verified</p>
+          <p className="mt-1 text-sm text-slate-400">Enrollment: {offlineWorker.enrollment} · Execution: {offlineWorker.execution}</p>
           <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             {assessmentTools.map(tool => <li key={tool} className="rounded-lg border border-white/10 px-3 py-2">{tool} · Execution disabled</li>)}
           </ul>
