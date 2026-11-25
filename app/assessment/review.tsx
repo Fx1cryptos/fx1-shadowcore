@@ -9,6 +9,7 @@ type Report = NonNullable<ReturnType<typeof createAssessmentReport>>
 export function AssessmentReview() {
   const [report, setReport] = useState<Report>()
   const [error, setError] = useState("")
+  const [archiveStatus, setArchiveStatus] = useState<"saved" | "failed" | "not_configured">()
   const [busy, setBusy] = useState(false)
 
   async function importEvidence(event: FormEvent<HTMLFormElement>) {
@@ -18,6 +19,7 @@ export function AssessmentReview() {
     const file = data.get("evidence")
     setReport(undefined)
     setError("")
+    setArchiveStatus(undefined)
     if (!(file instanceof File) || !file.size || file.size > 65_536 || data.get("authorized") !== "on") {
       setError("Select a JSON file no larger than 64 KiB and confirm authorization.")
       return
@@ -29,11 +31,15 @@ export function AssessmentReview() {
       const response = await fetch("/api/assessment", {
         method: "POST",
         headers: { "content-type": "application/json", "x-fx1-request": "1" },
-        body: JSON.stringify({ ...payload, authorizedToReview: true }),
+        body: JSON.stringify({ ...payload, authorizedToReview: true, archive: data.get("archive") === "on" }),
       })
       const result = await response.json()
       if (!response.ok) setError(result.error ?? "Evidence could not be reviewed.")
-      else { setReport(result.report); form.reset() }
+      else {
+        setReport(result.report)
+        setArchiveStatus(result.storage)
+        form.reset()
+      }
     } catch {
       setError("Could not read the JSON evidence or reach the review service.")
     } finally {
@@ -58,19 +64,39 @@ export function AssessmentReview() {
       <form className="space-y-3" method="post" onSubmit={importEvidence}>
         <label className="block text-sm">Evidence file <input name="evidence" type="file" accept=".json,application/json" required className="block w-full" /></label>
         <label className="flex gap-2 text-sm"><input name="authorized" type="checkbox" required /> I am authorized to review this evidence.</label>
+        <label className="flex gap-2 text-sm"><input name="archive" type="checkbox" /> Save an unverified copy to the private server archive.</label>
         <button disabled={busy} className="rounded-lg border border-[#526bb1] px-3 py-2 text-sm">{busy ? "Validating…" : "Review evidence"}</button>
       </form>
       {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
       {report && (
         <div className="space-y-3 border-t border-white/10 pt-4">
           <h3 className="font-semibold">Imported evidence · Unverified</h3>
+          {archiveStatus && <p role="status" className="text-sm text-slate-300">{
+            archiveStatus === "saved" ? "Saved to the private server archive." :
+              archiveStatus === "not_configured" ? "Archive not configured. You can still download the report." :
+                "Archive write failed. You can still download the report."
+          }</p>}
           <p className="break-words text-sm text-slate-400">{report.tool} · Assessment {report.assessmentId} · Authorization {report.authorizationRef}</p>
+          {report.tool === "Sherlock" && (
+            <div className="space-y-1 text-sm text-slate-300">
+              <p>Submitted username: {report.username} · Reported tool version: {report.toolVersion}</p>
+              <p>Investigation purpose: {report.investigationPurpose}</p>
+              <p>Reported execution: {report.executedAt} · Source: external Sherlock report</p>
+              <p>These are publicly sourced observations. A username match is not proof of identity.</p>
+            </div>
+          )}
           <ul className="space-y-2">
             {report.observations.map(item => (
               <li className="break-words rounded-lg border border-white/10 p-3" key={item.evidenceRef}>
-                <p className="font-medium">{item.title}</p>
-                <p className="text-sm text-slate-400">Reported severity: {item.reportedSeverity} · Observed {item.observedAt} · Evidence {item.evidenceRef}</p>
-                {item.remediation && <p className="text-sm">Submitted remediation: {item.remediation}</p>}
+                {"sourceUrl" in item ? <>
+                  <p className="font-medium">{item.status.replace("_", " ")}</p>
+                  <p className="text-sm">Source: {item.sourceUrl}</p>
+                  <p className="text-sm text-slate-400">Observed {item.observedAt} · Evidence {item.evidenceRef}</p>
+                </> : <>
+                  <p className="font-medium">{item.title}</p>
+                  <p className="text-sm text-slate-400">Reported severity: {item.reportedSeverity} · Observed {item.observedAt} · Evidence {item.evidenceRef}</p>
+                  {item.remediation && <p className="text-sm">Submitted remediation: {item.remediation}</p>}
+                </>}
               </li>
             ))}
           </ul>

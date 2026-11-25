@@ -66,3 +66,42 @@ test("report endpoint rejects out-of-contract, unapproved, and oversized evidenc
     assert.equal(res.status, 400)
   }
 })
+
+test("only an explicit archive request persists a normalized unverified report", async (t) => {
+  const { mkdtemp, readdir, readFile, stat, rm } = await import("node:fs/promises")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const path = await mkdtemp(join(tmpdir(), "fx1-review-archive-"))
+  const config = { FX1_INTELLIGENCE_OPERATOR_KEY: "test-archive-operator-key-long-enough", FX1_INTELLIGENCE_DATA_DIR: path }
+  const old = Object.fromEntries(Object.keys(config).map(name => [name, process.env[name]]))
+  Object.assign(process.env, config)
+  t.after(async () => {
+    for (const [name, value] of Object.entries(old)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+    await rm(path, { recursive: true, force: true })
+  })
+  const cookie = createSessionCookie(config.FX1_INTELLIGENCE_OPERATOR_KEY).split(";")[0]
+  const send = body => POST(new Request("https://app.example/api/assessment", {
+    method: "POST", body: JSON.stringify(body), headers: { cookie, "x-fx1-request": "1" },
+  }))
+  assert.equal((await send(payload)).status, 200)
+  assert.deepEqual(await readdir(path), [])
+  const response = await send({ ...payload, archive: true })
+  assert.equal(response.status, 200)
+  const { report, storage } = await response.json()
+  assert.equal(storage, "saved")
+  const [name, ...extra] = await readdir(path)
+  assert.equal(extra.length, 0)
+  assert.match(name, /^assessment-review-/)
+  const file = join(path, name)
+  assert.equal((await stat(file)).mode & 0o777, 0o600)
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { version: 1, kind: "assessment-review", report })
+  assert.equal(report.verification, "imported_unverified")
+  assert.equal("archive" in report, false)
+  delete process.env.FX1_INTELLIGENCE_DATA_DIR
+  const unavailable = await (await send({ ...payload, archive: true })).json()
+  assert.equal(unavailable.storage, "not_configured")
+  assert.equal(unavailable.report.verification, "imported_unverified")
+})

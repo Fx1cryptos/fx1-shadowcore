@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { createSherlockReport } from "./sherlock.ts"
 
 export const assessmentTools = ["Nmap", "OWASP ZAP", "Nuclei", "WhatWeb", "testssl.sh"] as const
 const severity = z.enum(["informational", "low", "moderate", "high", "critical"])
@@ -8,6 +9,7 @@ const evidence = z.strictObject({
   assessmentId: z.uuid(),
   authorizationRef: z.uuid(),
   authorizedToReview: z.literal(true),
+  archive: z.boolean().optional(),
   tool: z.enum(assessmentTools),
   observations: z.array(z.strictObject({
     title: shortText(160),
@@ -19,6 +21,9 @@ const evidence = z.strictObject({
 }).refine(({ observations }) => new Set(observations.map((item) => item.evidenceRef)).size === observations.length)
 
 export function createAssessmentReport(payload: unknown, now = new Date()) {
+  if (typeof payload === "object" && payload !== null && "tool" in payload && payload.tool === "Sherlock") {
+    return createSherlockReport(payload, now)
+  }
   const parsed = evidence.safeParse(payload)
   if (!parsed.success || parsed.data.observations.some((item) => Date.parse(item.observedAt) > now.getTime())) return undefined
   const { assessmentId, authorizationRef, tool, observations } = parsed.data

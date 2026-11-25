@@ -1,4 +1,5 @@
 import { boundedJson } from "../../../lib/intelligence/http.ts"
+import { saveRecord } from "../../../lib/intelligence/storage.ts"
 import { authorized, operatorKey } from "../../../lib/intelligence/session.ts"
 import { createAssessmentReport } from "../../../lib/assessment/report.ts"
 
@@ -19,5 +20,7 @@ export async function POST(request: Request) {
   const payload = await boundedJson(request.body, 65_536).catch(() => null)
   const report = createAssessmentReport(payload)
   if (!report) return response({ error: "Invalid evidence. Check the UUID references, review authorization, size and timestamps." }, 400)
-  return response({ report }, 200)
+  const requestedArchive = typeof payload === "object" && payload !== null && "archive" in payload && payload.archive === true
+  const storage = requestedArchive ? await saveRecord({ kind: "assessment-review", report }) : undefined
+  return response({ report, storage }, 200)
 }

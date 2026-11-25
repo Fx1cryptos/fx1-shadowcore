@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto"
 import { lstat, realpath, writeFile } from "node:fs/promises"
 import { isAbsolute, join, resolve } from "node:path"
 import type { Evidence, ProviderStatus } from "./catalog.ts"
+import type { createAssessmentReport } from "../assessment/report.ts"
 
 type RecordToSave = { kind: "check"; provider: ProviderStatus } | { kind: "evidence"; evidence: Evidence }
+  | { kind: "assessment-review"; report: NonNullable<ReturnType<typeof createAssessmentReport>> }
 
 export async function saveRecord(record: RecordToSave, path = process.env.FX1_INTELLIGENCE_DATA_DIR?.trim()) {
   if (!path) return "not_configured" as const
