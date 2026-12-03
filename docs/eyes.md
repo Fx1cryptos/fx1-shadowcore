@@ -1,0 +1,49 @@
+<!-- coderabbit-ai-generated:v1 -->
+
+# Eyes: offline visual evidence foundation
+
+Eyes is a server-side library. It has no UI, upload endpoint, camera or webcam service, public stream, file storage, database, or connection to an external model. Heart, Mind, Brain, the assessment workspace and REA remain unchanged. Camera and microphone permissions still deny access by default. The Heart operation schema does not grant `eyes.analyze_image`, `eyes.read_visual` or `eyes.capture_frame`; `heart.read` and the legacy operator cookie do not substitute for these scopes.
+
+## Image validation and provenance
+
+`lib/eyes/png.ts` accepts PNG bytes for still uploads, screenshots, or previously rendered document pages. It never opens a path, renders a PDF, or uses the file name as evidence of type. The intentionally supported subset is non-interlaced, 8-bit grayscale or RGB, with optional alpha. It accepts only IHDR, consecutive IDAT, IEND and bounded gAMA, sRGB and pHYs chunks. JPEG, GIF, WebP, SVG, PDF, indexed or interlaced PNGs, animated PNGs, and PNGs with other ancillary chunks are unsupported. The validator rejects truncation, incorrect CRCs, broken chunk order, trailing bytes, invalid zlib data/filters and decompression beyond the expected scanline size. It bounds input to 4 MiB, each dimension to 4,096, area to 8,388,608 pixels and chunks to 2,048. It validates the complete scanline stream with Node's zlib, then returns only type, size, dimensions and channel count. See the [PNG specification](https://www.w3.org/TR/png-3/).
+
+`createImageEvidence` verifies a copy of the supplied bytes and uses Mind's SHA-256 and integrity contracts on that same copy. Opaque evidence, source and artifact identifiers and timestamps are supplied by a trusted caller. A pre-existing sanitized derivative may reference its original evidence as a parent, but no sanitization or declassification is performed. The image record starts unreviewed and semantically unverified. A digest detects byte changes relative to a trusted commitment; it does not identify an origin, establish truth, or authorize use. No image bytes, storage path, filename or ancillary payload are retained in the result or logged. These bounded synchronous helpers are intended for offline use; before exposing intake, add authorization, streaming input limits, rate limits, process isolation, deadlines and concurrency budgets.
+
+## Visual observations, privacy, and handoff
+
+`lib/eyes/analysis.ts` distinguishes checked container properties from unverified OCR, object detection, interpretation, inference and unknown observations. The only implemented real image analysis is container metadata. Missing tasks report `needs_configuration`; a fixture never implies an engine is installed. A synthetic fixture sees only dimensions and other container metadata plus task identifiers. It never receives pixels, source identifiers or user text. Synthetic object labels are generic, with optional normalized boxes and unassessed confidence; face recognition, identity and biometric fields are unsupported. Recognized secrets in synthetic OCR are withheld under Mind's text redaction contract; this heuristic is not a guarantee about arbitrary OCR. No OCR from a real image is implemented.
+
+Uploads default to unknown privacy. Internal classification may be asserted only by a trusted local caller after an appropriate review; the library cannot independently classify the contents of an image. Restricted and unknown inputs cannot enter the approved Brain handoff. All external transfer is denied by Mind, including for declared internal data. Original and derivative IDs and hashes remain separate. Retention is supplied through Mind's contract and shared by the metadata candidate; authorized storage and physical deletion remain a future design. No real media is durably stored here.
+
+`lib/eyes/brain.ts` can create an **unreviewed** Mind candidate for the exact metadata analysis, with its own digest and a parent link to the image. It will not admit synthetic findings. The internal handoff uses the existing Mind reader and requires a current approved candidate and exact approved source in the same active snapshot. It compares hashes and provenance, retains evidence references and limitations, and states that absence cannot be inferred. The contract allows typed observations; real OCR and detections could only be included after separately reviewed processing and exact artifact approval. This implementation projects metadata only. No call site in Brain is wired, and a future consumer needs its own Heart scope before reading.
+
+## Future local computer vision
+
+The local engine interface takes bytes and tasks only in a future reviewed, isolated native process. This milestone installs no vision engine, model or weights. Evaluate dependency and data licenses, compatibility, isolation, format allowlists, resource limits, redaction and failure on labeled synthetic fixtures before enabling any engine:
+
+| Candidate | Intended evaluation |
+| --- | --- |
+| [OpenCV](https://raw.githubusercontent.com/opencv/opencv/4.x/LICENSE) | Image transformations and local frame operations; confirm module, OS and codec build. |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) | Local OCR; assess language packs, false positives, script handling and sensitive text removal. |
+| [MediaPipe](https://developers.google.com/edge/mediapipe/solutions) | Non-identifying perception tasks only; verify supported platform and model license. |
+| [ONNX Runtime](https://onnxruntime.ai/docs/) | Portable inference runtime; validate each model's license, provenance, operators and performance. |
+| [FFmpeg](https://ffmpeg.org/legal.html) | Bounded future frame extraction from authorized files, with pinned codec/protocol allowlists and license review. |
+
+## Future private agents: contracts only
+
+`lib/eyes/agents.ts` accepts opaque enrolled device and camera references. There is no input field for addresses, credentials or public stream routes. The pure capture interlock matches a trusted Heart principal, enrollment, one scoped lease (at most 30 seconds), and current camera consent tied to the same session and device. Expiry blocks the lease. Revocation latches for the instance; the synchronous stop latch blocks even stale active leases. No branch allows capture while unconfigured. The code does not stop physical hardware because no hardware runner exists; a future native runner must stop the actual camera and acknowledge it. Status is disabled and contains no device IDs.
+
+- **Android:** Prefer native [CameraX](https://developer.android.com/media/camera/camerax), or Camera2 if needed. A separately approved sustained operation must respect [foreground service and permission restrictions](https://developer.android.com/develop/background-work/services/fgs/service-types), require explicit consent, show a clear indicator and notification, and expose immediate local stop. Pause and revoke on lost consent; no automatic upload. [Termux:API](https://github.com/termux/termux-api) is a candidate only for limited interactive capture where verified. Termux and Kali NetHunter do not establish hardware availability; never bypass Android permissions.
+- **Windows 11:** Evaluate a native user-session agent using [Media Foundation capture](https://learn.microsoft.com/en-us/windows/win32/medfound/audio-video-capture-in-media-foundation) with explicit consent, visible status and local stop. Authenticate the private connection separately from the browser. [WSL USB/IP](https://learn.microsoft.com/en-us/windows/wsl/connect-usb) is conditional hardware support; prefer capture on the Windows side and approved artifact processing in WSL2.
+- **Private CCTV/IP cameras:** Require ownership or explicit operator authorization and manual enrollment. Start with one private camera, fixed allowlisted endpoints, no scans or discovery, camera-local visible status and verified stop. The private gateway may evaluate [ONVIF Profile T](https://www.onvif.org/profiles/profile-t/), [go2rtc](https://github.com/AlexxIT/go2rtc) or an existing authenticated [Frigate restream](https://docs.frigate.video/configuration/restream/), based on exact model and firmware. Store per-camera credentials in an approved server-side secret store; expose neither URLs nor credentials, NVR/RTSP ports, nor public streams to browsers. No covert or unattended monitoring.
+
+All agents require separate approval, scoped Heart operations, authenticated device identity and transport, a trusted credential/consent store, current revocation, audit, user-visible indicators and actual native permission/stop tests. Use opaque artifact references and explicit export approval; avoid automatic uploads and indefinite retention. No live media credential or device has been configured or used here.
+
+## Video-frame contracts
+
+`lib/eyes/video.ts` bounds and commits metadata for an opaque source and authorization reference, video duration, ordered frame references and offsets, sampling interval/count, timestamps, privacy and retention. Authorization references are correlation keys and must be verified by a future trusted component. A matching manifest commitment confirms metadata integrity; the video and frame digests are declared metadata and their bytes remain unchecked. There is no continuous stream, frame extraction, recording or persistence.
+
+## Verification
+
+Run `corepack pnpm test`, `corepack pnpm exec tsc --noEmit`, and `NEXT_TELEMETRY_DISABLED=1 corepack pnpm build`. Tests use generated PNGs and malformed byte fixtures, Mind/Heart test inputs, synthetic vision outputs and simulated lease/sampling metadata. No new dependency or provider is required. The unrecovered wallet rescue revision and existing Heart, Mind and Brain boundaries are unaffected.
