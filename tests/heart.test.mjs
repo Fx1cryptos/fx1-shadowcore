@@ -3,6 +3,8 @@ import test from "node:test"
 import { GET } from "../app/api/admin/heart/route.ts"
 import { authorized, createSessionCookie } from "../lib/intelligence/session.ts"
 import { createHeartGuard } from "../lib/heart/policy.ts"
+import { radioPermissions } from "../lib/heart/contracts.ts"
+import { reserveRadioWork } from "../lib/heart/radio-lease.ts"
 import { createHeartStatusHandler } from "../lib/heart/status.ts"
 import { createSupabaseIdentityVerifier } from "../lib/heart/supabase.ts"
 
@@ -183,4 +185,141 @@ test("a session that expires during audit does not receive an authorization", as
   }
   assert.deepEqual(await createHeartGuard(f.deps)(request(), read), { allowed: false, reason: "expired_session" })
   assert.equal(f.audit.at(-1).reason, "expired_session")
+})
+
+const radioFields = {
+  approvalId, targetRef: other, expiresAt: now + 5000,
+  limits: { durationMs: 3000, maxBytes: 1024, maxItems: 3 },
+}
+function radioOperation(action = "wifi.discovery") {
+  const fields = { ...radioFields, action }
+  if (action.endsWith(".inventory") || action.endsWith(".discovery")) {
+    return { ...fields, workerId: subject, adapterId: deviceId }
+  }
+  if (action.endsWith(".report_access")) return { ...fields, reportId: deviceId }
+  return { ...fields, artifactId: deviceId, sha256: "0".repeat(64) }
+}
+function radioFixture(action) {
+  const f = fixture()
+  const op = radioOperation(action)
+  const { approvalId: _, ...payload } = op
+  const scope = { ...payload, ...admin, sessionId }
+  const expected = structuredClone(scope)
+  f.grant.permissions = [radioPermissions[op.action]]
+  f.grant.sessionId = sessionId
+  f.grant.expiresAt = now + 10000
+  let consumed = false
+  const approval = { revoked: false }
+  f.deps.approvals = {
+    async consumeActive(id, supplied) {
+      if (id !== approvalId || consumed || approval.revoked || f.clock.time >= expected.expiresAt) return false
+      try { assert.deepEqual(supplied, expected) } catch { return false }
+      consumed = true
+      return true
+    },
+  }
+  return { ...f, op, scope, approval, authorize: createHeartGuard(f.deps) }
+}
+
+test("each radio operation requires its own permission and consumes its exact approval once", async () => {
+  assert.equal(new Set(Object.values(radioPermissions)).size, 10)
+  for (const [action, permission] of Object.entries(radioPermissions)) {
+    const f = radioFixture(action)
+    f.grant.permissions = Object.values(radioPermissions).filter((value) => value !== permission)
+    assert.deepEqual(await f.authorize(mutation(), f.op), { allowed: false, reason: "missing_permission" })
+    f.grant.permissions = [permission]
+    const decisions = await Promise.all([f.authorize(mutation(), f.op), f.authorize(mutation(), f.op)])
+    assert.equal(decisions.filter((result) => result.allowed).length, 1)
+    assert.ok(decisions.some((result) => result.reason === "approval_required"))
+    const audit = JSON.stringify(f.audit)
+    for (const privateValue of [token, approvalId, sessionId, f.op.targetRef, deviceId]) assert.ok(!audit.includes(privateValue))
+  }
+})
+
+test("radio approvals reject changed scope, session, hardware, artifact and budget", async () => {
+  for (const changes of [
+    { targetRef: subject }, { workerId: other }, { adapterId: other },
+    { expiresAt: now + 4999 }, { limits: { ...radioFields.limits, maxItems: 2 } },
+  ]) {
+    const f = radioFixture()
+    assert.deepEqual(await f.authorize(mutation(), { ...f.op, ...changes }), { allowed: false, reason: "approval_required" })
+  }
+  const f = radioFixture()
+  f.grant.permissions.push("BLUETOOTH_DISCOVERY")
+  assert.deepEqual(await f.authorize(mutation(), radioOperation("bluetooth.discovery")), { allowed: false, reason: "approval_required" })
+  f.value.claims.session_id = other
+  assert.deepEqual(await f.authorize(mutation(), f.op), { allowed: false, reason: "admin_required" })
+  const file = radioFixture("wifi.analysis")
+  assert.deepEqual(await file.authorize(mutation(), { ...file.op, sha256: "1".repeat(64) }), { allowed: false, reason: "approval_required" })
+})
+
+test("radio input rejects missing hardware, excessive limits and arbitrary commands", async () => {
+  const f = radioFixture()
+  for (const op of [
+    { ...f.op, workerId: undefined }, { ...f.op, command: "fixture" },
+    { ...f.op, limits: { ...radioFields.limits, durationMs: 300001 } },
+    { ...f.op, action: "wifi.inject" },
+  ]) assert.deepEqual(await f.authorize(mutation(), op), { allowed: false, reason: "invalid_operation" })
+  assert.deepEqual(await f.authorize(request({ authorization: token }, "POST"), f.op), { allowed: false, reason: "invalid_origin" })
+})
+
+test("radio authorization fails closed on unknown, expired, revoked and mismatched state", async () => {
+  for (const [change, reason] of [
+    [(f) => { delete f.grant.sessionId }, "admin_required"],
+    [(f) => { f.grant.sessionId = other }, "admin_required"],
+    [(f) => { f.grant.expiresAt = undefined }, "unavailable"],
+    [(f) => { f.grant.expiresAt = now }, "expired_grant"],
+    [(f) => { f.clock.time = f.op.expiresAt }, "expired_approval"],
+    [(f) => { f.grant.state = "revoked" }, "revoked_grant"],
+    [(f) => { f.session.active = false }, "revoked_session"],
+    [(f) => { f.value.user.id = other }, "invalid_identity"],
+    [(f) => { f.deps.grants.findCurrent = async () => null }, "admin_required"],
+    [(f) => { f.approval.revoked = true }, "approval_required"],
+    [(f) => { f.deps.approvals = undefined }, "approval_required"],
+    [(f) => { f.deps.audit.record = async () => { throw new Error() } }, "unavailable"],
+    [(f) => { f.deps.audit.record = async () => { f.clock.time = f.op.expiresAt } }, "expired_approval"],
+  ]) {
+    const f = radioFixture()
+    change(f)
+    assert.deepEqual(await f.authorize(mutation(), f.op), { allowed: false, reason })
+  }
+})
+
+test("a stale lease cannot reserve new work after durable cancellation or revocation", async () => {
+  const { scope } = radioFixture()
+  const lease = { id: other, approvalId, scope, startsAt: now, expiresAt: now + 3000, state: "active" }
+  const unit = { sequence: 1, bytes: 10, items: 1 }
+  // Synthetic durable-state stand-in; a stale copy never replaces current state.
+  for (const terminal of ["cancelled", "revoked", "expired", "unknown"]) {
+    let state = "active"
+    let sequence = 0
+    const store = {
+      async reserveUnit(_id, _scope, next) {
+        if (state !== "active" || next.sequence !== sequence + 1) return false
+        sequence = next.sequence
+        return true
+      },
+      async cancel() { state = "cancelled"; return true },
+      async revokeApproval() { state = "revoked"; return true },
+    }
+    assert.equal(await reserveRadioWork(store, lease, unit), true)
+    assert.equal(await reserveRadioWork(store, lease, unit), false)
+    if (terminal === "cancelled") await store.cancel(lease.id, scope)
+    else if (terminal === "revoked") await store.revokeApproval(approvalId, scope)
+    else state = terminal
+    assert.equal(await reserveRadioWork(store, lease, { ...unit, sequence: 2 }), false)
+  }
+  assert.equal(await reserveRadioWork(undefined, lease, unit), false)
+  assert.equal(await reserveRadioWork({ async reserveUnit() { throw new Error() } }, lease, unit), false)
+  assert.equal(await reserveRadioWork({ async reserveUnit() { return true } }, lease, { ...unit, bytes: 2000 }), false)
+})
+
+test("unmatched issuer supplied by an identity adapter is never copied into denied audit events", async () => {
+  const { deps, audit } = fixture()
+  deps.identity = { verify: async () => ({ issuer: "https://invalid.example/path?private=synthetic",
+    subject, sessionId, email, emailVerified: true, sessionState: "active", expiresAt: now + 1000 }) }
+  assert.deepEqual(await createHeartGuard(deps)(request(), read), { allowed: false, reason: "admin_required" })
+  assert.equal(audit.length, 1)
+  assert.equal(audit[0].actor, undefined)
+  assert.ok(!JSON.stringify(audit).includes("private="))
 })
